@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Task.php';
+require_once __DIR__ . '/TaskStorageInterface.php';
+require_once __DIR__ . '/Exceptions.php';
 
-class TaskRepository
+class TaskRepository implements TaskStorageInterface
 {
-    /** @var Task[] */
+
     private array $tasks = [];
 
     public function __construct(private string $storageFile)
@@ -14,7 +16,7 @@ class TaskRepository
         $this->load();
     }
 
-    /** @return Task[] */
+
     public function findAll(): array
     {
         return $this->tasks;
@@ -33,7 +35,34 @@ class TaskRepository
 
     public function add(string $title, ?string $deadline = null): Task
     {
-        $task = new Task($this->generateNextId(), $title, false, $deadline);
+        $errors = [];
+        $cleanTitle = trim($title);
+
+        if ($cleanTitle === '') {
+            $errors[] = 'Назва завдання є обов\'язковою для заповнення.';
+        } elseif (mb_strlen($cleanTitle, 'UTF-8') < 3) {
+            $errors[] = 'Назва завдання повинна містити щонайменше 3 символи.';
+        }
+
+        $cleanDeadline = null;
+        if ($deadline !== null && trim($deadline) !== '') {
+            $cleanDeadline = trim($deadline);
+            if (strtotime($cleanDeadline) === false) {
+                $errors[] = 'Вказано некоректну дату дедлайну.';
+            }
+        }
+
+        if (!empty($errors)) {
+            throw new ValidationException($errors);
+        }
+
+        $task = new Task(
+            id: $this->generateNextId(),
+            title: $cleanTitle,
+            isCompleted: false,
+            deadline: $cleanDeadline,
+        );
+
         $this->tasks[] = $task;
         $this->save();
 
@@ -44,7 +73,7 @@ class TaskRepository
     {
         $task = $this->findById($id);
         if ($task === null) {
-            return false;
+            throw new TaskNotFoundException($id);
         }
 
         $task->complete();
@@ -65,7 +94,7 @@ class TaskRepository
             }
         }
 
-        return false;
+        throw new TaskNotFoundException($id);
     }
 
     public function countCompleted(): int
@@ -94,9 +123,12 @@ class TaskRepository
             return;
         }
 
-        $content = file_get_contents($this->storageFile);
-        $data = $content !== false ? (json_decode($content, true) ?? []) : [];
+        $json = file_get_contents($this->storageFile);
+        if ($json === false) {
+            throw new TaskManagerException('Не вдалося прочитати файл сховища завдань.');
+        }
 
+        $data = json_decode($json, true);
         if (!is_array($data)) {
             $this->tasks = [];
             return;
@@ -108,9 +140,10 @@ class TaskRepository
     private function save(): void
     {
         $data = array_map(fn(Task $t): array => $t->toArray(), $this->tasks);
-        file_put_contents(
-            $this->storageFile,
-            json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
-        );
+        $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+
+        if ($encoded === false || file_put_contents($this->storageFile, $encoded) === false) {
+            throw new TaskManagerException('Не вдалося зберегти завдання у файл сховища.');
+        }
     }
 }
