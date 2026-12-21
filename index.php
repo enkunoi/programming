@@ -1,101 +1,247 @@
 <?php
-$errors = [];
-$old = [
-    'title' => '',
-    'description' => '',
-    'priority' => 'Medium',
+session_start();
+
+$appName = "TechShop";
+
+$tasks = [
+    [
+        'id' => 1,
+        'title' => 'Виконати лабораторну роботу №5 з PHP та масивів',
+        'priority' => 'High',
+        'is_completed' => false,
+    ],
+    [
+        'id' => 2,
+        'title' => 'Зробити коміт і пуш на GitHub',
+        'priority' => 'Medium',
+        'is_completed' => true,
+    ],
+    [
+        'id' => 3,
+        'title' => 'Перевірити верстку списку завдань',
+        'priority' => 'Low',
+        'is_completed' => false,
+    ],
+    [
+        'id' => 4,
+        'title' => 'Підготувати скріншот та звіт lab5.md',
+        'priority' => 'High',
+        'is_completed' => true,
+    ],
 ];
 
-$debugDump = null;
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $old['title'] = trim((string) ($_POST['title'] ?? ''));
-    $old['description'] = trim((string) ($_POST['description'] ?? ''));
-    $priority = (string) ($_POST['priority'] ?? 'Medium');
-    $allowedPriorities = ['Low', 'Medium', 'High'];
-    $old['priority'] = in_array($priority, $allowedPriorities, true) ? $priority : 'Medium';
-
-    if ($old['title'] === '') {
-        $errors[] = 'Вкажіть назву завдання.';
-    }
-    if ($old['description'] === '') {
-        $errors[] = 'Вкажіть опис завдання.';
+function formatTitle(string $text, int $maxLength = 20): string
+{
+    if (strlen($text) > $maxLength) {
+        return substr($text, 0, $maxLength) . '...';
     }
 
-    ob_start();
-    var_dump($_POST);
-    $debugDump = ob_get_clean();
-} elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && !empty($_GET)) {
-    ob_start();
-    var_dump($_GET);
-    $debugDump = ob_get_clean();
+    return $text;
 }
+
+function getCurrentGreeting(): string
+{
+    $hour = (int) date('H');
+
+    if ($hour >= 6 && $hour <= 11) {
+        return "Доброго ранку";
+    }
+    if ($hour >= 12 && $hour <= 17) {
+        return "Добрий день";
+    }
+    if ($hour >= 18 && $hour <= 23) {
+        return "Добрий вечір";
+    }
+
+    return "Доброї ночі";
+}
+
+function getCurrentDate(): string
+{
+    $months = [
+        1 => 'січня', 2 => 'лютого', 3 => 'березня',
+        4 => 'квітня', 5 => 'травня', 6 => 'червня',
+        7 => 'липня', 8 => 'серпня', 9 => 'вересня',
+        10 => 'жовтня', 11 => 'листопада', 12 => 'грудня',
+    ];
+
+    $day = date('j');
+    $month = $months[(int) date('n')];
+    $year = date('Y');
+
+    return "{$day} {$month} {$year}";
+}
+
+$isLoggedIn = isset($_SESSION['is_logged_in']) && $_SESSION['is_logged_in'] === true;
+$userName = htmlspecialchars((string) ($_SESSION['user_name'] ?? 'Адміністратор'), ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Створити завдання — TechShop</title>
+    <title>TechShop - Магазин гаджетів</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="form.css">
+    <style>
+        .task-done {
+            color: blue;
+        }
+        .task-pending {
+            color: grey;
+        }
+        .auth-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+    </style>
 </head>
 <body>
-    <header class="header">
-        <h1 class="logo">TechShop</h1>
-        <nav class="main-nav">
-            <ul class="nav-list">
-                <li><a href="index.php" class="btn-cart">Повернутись до списку</a></li>
+
+<header class="header"> 
+    <h1 class="logo"><?= htmlspecialchars($appName, ENT_QUOTES, 'UTF-8') ?></h1>
+    <button class="menu-toggle" aria-label="Відкрити меню">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+        </svg>
+    </button>
+    <nav class="main-nav">
+        <ul class="nav-list">
+            <li>
+                <a href="index.html" class="btn-cart">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 0 1-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0 1 15 18.257V17.25m6-12V15a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V5.25m18 0A2.25 2.25 0 0 0 18.75 3H5.25A2.25 2.25 0 0 0 3 5.25m18 0V12a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 12V5.25" />
+                    </svg>
+                    <span>Головна</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="btn-cart">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0-3-3m3 3 3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+                    </svg>
+                    <span>Товари</span>  
+                </a>
+            </li>
+            <li>
+                <a href="#" class="btn-cart">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                    </svg>
+                    <span>Про нас</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="btn-cart">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
+                    </svg>
+                    <span>Контакти</span>
+                </a>
+            </li>
+            <li>
+                <a href="chekout.html" class="btn-cart"> 
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                    </svg>
+                    <span>Кошик(0)</span>
+                </a>
+            </li>
+            <li class="auth-status">
+                <?php if ($isLoggedIn): ?>
+                    <span>Привіт, <?= $userName ?>!</span>
+                    <a href="logout.php" class="btn-cart">Вийти</a>
+                <?php else: ?>
+                    <span>Ви увійшли як Гість.</span>
+                    <a href="login.php" class="btn-cart">Увійти</a>
+                <?php endif; ?>
+            </li>
+        </ul>
+    </nav>
+</header>
+
+<main class="page-layout">
+    <aside class="sidebar">
+        <h2>Фільтри</h2>
+        <ul>
+            <li><label><input type="checkbox"/>Ноутбуки</label></li>
+            <li><label><input type="checkbox"/>Смартфони</label></li>
+        </ul>
+    </aside>
+
+    <section class="products-content"> 
+        <div class="hero">
+            <p class="greeting"><?= getCurrentGreeting() ?>! Сьогодні <?= getCurrentDate() ?></p>
+            <h2>Новинки 2025</h2>
+            <a href="#" class="class-btn">Переглянути товари</a>
+        </div>
+
+        <h2>Популярні товари</h2>
+        <?php if ($isLoggedIn): ?>
+            <p><a href="create.php" class="class-btn">Додати нове завдання</a></p>
+        <?php endif; ?>
+        
+        <div class="products-grid">
+            <ul>
+                <?php foreach ($tasks as $task): ?>
+                    <li class="<?= $task['is_completed'] ? 'task-done' : 'task-pending' ?>">
+                        #<?= (int) $task['id'] ?> — <?= htmlspecialchars(formatTitle($task['title']), ENT_QUOTES, 'UTF-8') ?>
+                        [<?= htmlspecialchars($task['priority'], ENT_QUOTES, 'UTF-8') ?>]
+                        <?php if ($task['is_completed']): ?>
+                            <span>Виконано!</span>
+                        <?php else: ?>
+                            <span>В процесі...</span>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
             </ul>
-        </nav>
-    </header>
+        </div> 
+    </section>
+</main>
 
-    <main class="page-layout">
-        <section class="products-content">
-            <h2>Створити завдання</h2>
+<footer>
+    <p>&copy; 2025 TechShop</p>
+    <h2>Наші соцмережі:</h2>
+    <ul class="social-links">
+        <li>
+            <a href="#" class="social-link">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" viewBox="0 0 256 256"><path d="M228.88,26.19a9,9,0,0,0-9.16-1.57L17.06,103.93a14.22,14.22,0,0,0,2.43,27.21L72,141.45V200a15.92,15.92,0,0,0,10,14.83,15.91,15.91,0,0,0,17.51-3.73l25.32-26.26L165,220a15.88,15.88,0,0,0,10.51,4,16.3,16.3,0,0,0,5-.79,15.85,15.85,0,0,0,10.67-11.63L231.77,35A9,9,0,0,0,228.88,26.19Zm-61.14,36L78.15,126.35l-49.6-9.73ZM88,200V152.52l24.79,21.74Zm87.53,8L92.85,135.5l119-85.29Z"></path></svg>
+                <span>Telegram</span>
+            </a>
+        </li>
+        <li>
+            <a href="#" class="social-link">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" viewBox="0 0 256 256"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160ZM176,24H80A56.06,56.06,0,0,0,24,80v96a56.06,56.06,0,0,0,56,56h96a56.06,56.06,0,0,0,56-56V80A56.06,56.06,0,0,0,176,24Zm40,152a40,40,0,0,1-40,40H80a40,40,0,0,1-40-40V80A40,40,0,0,1,80,40h96a40,40,0,0,1,40,40ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"></path></svg>
+                <span>Instagram</span>
+            </a>
+        </li>
+        <li>
+            <a href="#" class="social-link">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" viewBox="0 0 256 256"><path d="M224,72a48.05,48.05,0,0,1-48-48,8,8,0,0,0-8-8H128a8,8,0,0,0-8,8V156a20,20,0,1,1-28.57-18.08A8,8,0,0,0,96,130.69V88a8,8,0,0,0-9.4-7.88C50.91,86.48,24,119.1,24,156a76,76,0,0,0,152,0V116.29A103.25,103.25,0,0,0,224,128a8,8,0,0,0,8-8V80A8,8,0,0,0,224,72Zm-8,39.64a87.19,87.19,0,0,1-43.33-16.15A8,8,0,0,0,160,102v54a60,60,0,0,1-120,0c0-25.9,16.64-49.13,40-57.6v27.67A36,36,0,1,0,136,156V32h24.5A64.14,64.14,0,0,0,216,87.5Z"></path></svg>
+                <span>TikTok</span>
+            </a>
+        </li>
+    </ul>
 
-            <?php if (!empty($errors)): ?>
-                <div class="form-errors" role="alert">
-                    <ul>
-                        <?php foreach ($errors as $error): ?>
-                            <li><?= htmlspecialchars($error) ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            <?php endif; ?>
+    <form class="subscribe-form">
+        <input type="email" placeholder="Ваш Email">
+        <button type="submit">Підписатися</button>
+    </form>
+</footer>
+<script>
+    const menuToggle = document.querySelector('.menu-toggle');
+    const mainNav = document.querySelector('.main-nav');
 
-            <?php if ($debugDump !== null): ?>
-                <pre><?= htmlspecialchars($debugDump) ?></pre>
-            <?php endif; ?>
-
-            <form action="create.php" method="POST">
-                <div>
-                    <label for="title">Назва завдання</label>
-                    <input
-                        type="text"
-                        id="title"
-                        name="title"
-                        value="<?= htmlspecialchars($old['title']) ?>"
-                    >
-                </div>
-
-                <div>
-                    <label for="description">Опис завдання</label>
-                    <textarea id="description" name="description" rows="4"><?= htmlspecialchars($old['description']) ?></textarea>
-                </div>
-
-                <div>
-                    <label for="priority">Пріоритет</label>
-                    <select id="priority" name="priority">
-                        <option value="Low" <?= $old['priority'] === 'Low' ? 'selected' : '' ?>>Low</option>
-                        <option value="Medium" <?= $old['priority'] === 'Medium' ? 'selected' : '' ?>>Medium</option>
-                        <option value="High" <?= $old['priority'] === 'High' ? 'selected' : '' ?>>High</option>
-                    </select>
-                </div>
-
-                <button type="submit">Зберегти</button>
-            </form>
-        </section>
-    </main>
+    menuToggle.addEventListener('click', () => {
+        mainNav.classList.toggle('is-open');
+    });
+</script>
+<script src="./assets.js/main.js" type="module"></script>
 </body>
 </html>

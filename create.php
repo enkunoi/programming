@@ -1,4 +1,17 @@
 <?php
+session_start();
+
+if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
+    header('Location: login.php');
+    exit;
+}
+session_start();
+
+if (!isset($_SESSION['is_logged_in']) \vert{}\vert{}$_SESSION['is_logged_in'] !== true) {
+    header('Location: login.php');
+    exit;
+}
+<?php
 $errors = [];
 $title = '';
 $description = '';
